@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>📡 Fence Alarm Live Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; text-align: center; }
+    .card { background: white; max-width: 500px; margin: 50px auto; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h1 { color: #333; }
+    .status-ok { color: green; font-weight: bold; }
+    .status-triggered { color: red; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <h1>📡 Fence Alarm Live Dashboard</h1>
+    <div id="data">Loading latest data...</div>
+</div>
+
+<script>
+const channelID = 3023432;
+const readAPIKey = "M0BGDAOSNV4E8MTR";
+
+async function fetchData() {
+    try {
+        const url = `https://api.thingspeak.com/channels/${channelID}/feeds.json?results=1&api_key=${readAPIKey}`;
+        const response = await fetch(url);
+        const json = await response.json();
+
+        if (json.feeds.length > 0) {
+            const f = json.feeds[0];
+            const imei = f.field1 || "N/A";
+            const sim = f.field2 || "N/A";
+            const status = f.field3 || "N/A";
+            const timestamp = f.field4 || "N/A";
+            const vibCount = f.field5 || "0";
+
+            document.getElementById("data").innerHTML = `
+                <p><b>IMEI:</b> ${imei}</p>
+                <p><b>SIM Number:</b> ${sim}</p>
+                <p><b>Timestamp:</b> ${timestamp}</p>
+                <p><b>Status:</b> <span class="${status.trim().toUpperCase() === 'TRIGGERED' ? 'status-triggered' : 'status-ok'}">${status}</span></p>
+                <p><b>Vibration Count:</b> ${vibCount}</p>
+            `;
+        } else {
+            document.getElementById("data").innerHTML = "No data available.";
+        }
+    } catch (error) {
+        document.getElementById("data").innerHTML = "Error loading data.";
+    }
+}
+
+// Initial fetch + refresh every 10 seconds
+fetchData();
+setInterval(fetchData, 10000);
+</script>
+
+</body>
+</html>
