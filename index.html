@@ -8,8 +8,23 @@
     body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; text-align: center; }
     .card { background: white; max-width: 500px; margin: 50px auto; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
     h1 { color: #333; }
-    .status-ok { color: green; font-weight: bold; }
-    .status-triggered { color: red; font-weight: bold; }
+    .status-ok { color: green; font-weight: bold; animation: flashGreen 1s infinite; }
+    .status-triggered { color: red; font-weight: bold; animation: flashRed 1s infinite; }
+    .updated-time { font-size: 14px; color: #777; margin-top: 10px; }
+    button { margin-top: 15px; padding: 10px 20px; border: none; background: red; color: white; font-size: 16px; border-radius: 5px; cursor: pointer; }
+    button:hover { background: darkred; }
+
+    /* Flash animations */
+    @keyframes flashRed {
+        0% { color: red; }
+        50% { color: white; background-color: red; }
+        100% { color: red; background-color: white; }
+    }
+    @keyframes flashGreen {
+        0% { color: green; }
+        50% { color: white; background-color: green; }
+        100% { color: green; background-color: white; }
+    }
 </style>
 </head>
 <body>
@@ -17,11 +32,21 @@
 <div class="card">
     <h1>📡 Fence Alarm Live Dashboard</h1>
     <div id="data">Loading latest data...</div>
+    <div id="lastUpdate" class="updated-time"></div>
+    <button id="stopAlarmBtn" style="display:none;" onclick="stopAlarm()">STOP ALARM</button>
 </div>
+
+<!-- Alarm sound -->
+<audio id="alarmSound" loop>
+    <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" type="audio/ogg">
+    <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.mp3" type="audio/mpeg">
+</audio>
 
 <script>
 const channelID = 3023432;
 const readAPIKey = "M0BGDAOSNV4E8MTR";
+let alarmPlaying = false;
+let alarmMutedManually = false;
 
 async function fetchData() {
     try {
@@ -37,19 +62,51 @@ async function fetchData() {
             const timestamp = f.field4 || "N/A";
             const vibCount = f.field5 || "0";
 
+            // Determine status class
+            const statusClass = status.trim().toUpperCase() === "TRIGGERED" ? "status-triggered" : "status-ok";
+
             document.getElementById("data").innerHTML = `
                 <p><b>IMEI:</b> ${imei}</p>
                 <p><b>SIM Number:</b> ${sim}</p>
                 <p><b>Timestamp:</b> ${timestamp}</p>
-                <p><b>Status:</b> <span class="${status.trim().toUpperCase() === 'TRIGGERED' ? 'status-triggered' : 'status-ok'}">${status}</span></p>
+                <p><b>Status:</b> <span class="${statusClass}">${status}</span></p>
                 <p><b>Vibration Count:</b> ${vibCount}</p>
             `;
+
+            const now = new Date();
+            document.getElementById("lastUpdate").innerText = `Last Updated: ${now.toLocaleString()}`;
+
+            const alarmSound = document.getElementById("alarmSound");
+            const stopBtn = document.getElementById("stopAlarmBtn");
+
+            if (status.trim().toUpperCase() === "TRIGGERED" && !alarmMutedManually) {
+                if (!alarmPlaying) {
+                    alarmSound.play().catch(e => console.log("Auto-play blocked"));
+                    alarmPlaying = true;
+                }
+                stopBtn.style.display = "inline-block";
+            } else {
+                alarmSound.pause();
+                alarmSound.currentTime = 0;
+                alarmPlaying = false;
+                stopBtn.style.display = "none";
+                alarmMutedManually = false; // Reset mute state after OK
+            }
         } else {
             document.getElementById("data").innerHTML = "No data available.";
         }
     } catch (error) {
         document.getElementById("data").innerHTML = "Error loading data.";
     }
+}
+
+function stopAlarm() {
+    const alarmSound = document.getElementById("alarmSound");
+    alarmSound.pause();
+    alarmSound.currentTime = 0;
+    alarmPlaying = false;
+    alarmMutedManually = true;
+    document.getElementById("stopAlarmBtn").style.display = "none";
 }
 
 // Initial fetch + refresh every 10 seconds
